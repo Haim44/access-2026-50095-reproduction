@@ -96,6 +96,25 @@ def restore_segmented(manifest, destination):
             raise ValueError(f"Restored file differs: {output}")
 
 
+def verify_historical_files(repository, restored):
+    import json
+
+    inventory_path=repository/"reference/terminal_instruction_inventory.json"
+    if not inventory_path.is_file():
+        return None
+    families=json.loads(inventory_path.read_bytes())["families"]
+    result={}
+    for name, record in families.items():
+        local=repository/name
+        path=local if local.is_file() else restored/name
+        with path.open("rb") as stream:
+            rows=sum(bool(line.strip()) for line in stream)
+        if rows!=record["rows"]:
+            raise ValueError(f"Historical row inventory differs: {name}")
+        result[name]=rows
+    return dict(files=len(families),rows=sum(result.values()),counts=result)
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--assets-dir", type=Path, help="Read an exact copy of the Release assets for a local dry run")
@@ -133,11 +152,18 @@ def main():
         terminal_audit=ROOT/"reference/mistral_format_audit.json"
         if terminal_audit.is_file():
             result["frozen_reader_assets"] = verify_reader_assets(ROOT, workspace)
+        history=verify_historical_files(ROOT,workspace)
+        if history:
+            result["historical_evidence_verified"]=history
         if args.restore_data:
             args.restore_data.mkdir(parents=True,exist_ok=False)
             data = ROOT / "data"
             shutil.copytree(data,args.restore_data/"data")
+            if (workspace/"data").is_dir():
+                shutil.copytree(workspace/"data",args.restore_data/"data",dirs_exist_ok=True)
             for name in manifest.get("segmented_files",{}):
+                if name.startswith("data/"):
+                    continue
                 path=args.restore_data/name
                 path.parent.mkdir(parents=True,exist_ok=True)
                 shutil.copy2(workspace/name,path)

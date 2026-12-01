@@ -19,3 +19,9 @@ Re-extraction uses a language model. It can produce different events and downstr
 ## Restoring segmented files
 
 Some larger raw data files and the Mistral cache are stored losslessly as gzip segments under `packed/`. The manifest identifies the original path, exact size, and SHA-256. The replay restores and verifies these files automatically. Run `python replay.py --restore-data restored` to retain a complete decoded copy of the data in a new directory.
+
+## Frozen historical requests and evidence
+
+The artifact paths and counts for the planned Qwen Reader and reranker requests, saved answers, candidate pools, and three retrieval routes are listed in `reference/terminal_instruction_inventory.json`. Reconstructed prompts use the versioned templates and retained inputs. Logs of credentials, provider transport details, and unrecorded retry payloads are outside this release.
+
+Logically oversized candidate files are attached to this tag. `python replay.py --restore-data restored` restores and verifies the released data files and their repository segments.
